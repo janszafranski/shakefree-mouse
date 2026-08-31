@@ -17,6 +17,6 @@ pkgbase = shakefree-mouse
 	optdepends = xdg-utils: open the Help documentation
 	optdepends = libnotify: on/off notifications for the SUPER+SHIFT+M toggle
 	source = shakefree-mouse-1.0.0.tar.gz::https://github.com/janszafranski/shakefree-mouse/archive/refs/tags/v1.0.0.tar.gz
-	sha256sums = SKIP
+	sha256sums = 52abb7c85f553510496564f2f5e250e37e72fe9918ed7e549617963ad967bbc7
 
 pkgname = shakefree-mouse

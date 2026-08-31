@@ -13,7 +13,7 @@ optdepends=('xdg-utils: open the Help documentation'
 makedepends=('python-markdown')
 install="$pkgname.install"
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('SKIP')  # replace with `updpkgsums` output once the v1.0.0 tag is pushed
+sha256sums=('52abb7c85f553510496564f2f5e250e37e72fe9918ed7e549617963ad967bbc7')
 
 build() {
   cd "$pkgname-$pkgver"
