@@ -1,0 +1,9 @@
+# build artifacts
+help.html
+*.pkg.tar.zst
+*.tar.gz
+# makepkg working dirs (created under packaging/aur/ when building)
+packaging/aur/src/
+packaging/aur/pkg/
+__pycache__/
+*.pyc

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Toggle the Shakefree Mouse filter daemon on/off (bind this to SUPER+SHIFT+M).
+# Tuning lives in ~/.config/shakefree-mouse/config.json (edit via the GUI).
+LOG="/tmp/shakefree-mouse.log"
+
+if pkill -f "bin/shakefree-mouse-daemon"; then
+    command -v notify-send >/dev/null && notify-send -t 2000 "Shakefree Mouse: OFF" "Normal mouse restored"
+    exit 0
+fi
+
+setsid -f /usr/bin/shakefree-mouse-daemon >"$LOG" 2>&1
+command -v notify-send >/dev/null && notify-send -t 2000 "Shakefree Mouse: ON" "Tremor filter active — SUPER+SHIFT+M to toggle off"

@@ -1,0 +1,5 @@
+# Shakefree Mouse needs to create a virtual pointer via /dev/uinput.
+# Grant the 'input' group read/write access (members can then run the filter
+# without root). The static_node option fixes permissions even before the first
+# device event.
+KERNEL=="uinput", SUBSYSTEM=="misc", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"

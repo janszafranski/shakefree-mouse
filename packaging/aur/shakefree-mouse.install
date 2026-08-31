@@ -1,0 +1,23 @@
+post_install() {
+  cat <<'EOF'
+
+  Shakefree Mouse installed.
+
+  One-time setup so it can filter the mouse without root:
+
+    1. Add yourself to the 'input' group:
+         sudo usermod -aG input $USER
+    2. Load the uinput module now (it also auto-loads on future boots):
+         sudo modprobe uinput
+    3. Log out and back in (or reboot) for the group change to take effect.
+
+  Then launch "Shakefree Mouse" from your app menu, or run: shakefree-mouse
+  Optional: bind SUPER+SHIFT+M to `shakefree-mouse-toggle`.
+  Prefer a systemd unit? `systemctl --user enable --now shakefree-mouse.service`
+
+EOF
+}
+
+post_upgrade() {
+  :
+}

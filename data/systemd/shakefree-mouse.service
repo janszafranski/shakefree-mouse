@@ -1,0 +1,13 @@
+[Unit]
+Description=Shakefree Mouse hand-tremor filter
+Documentation=https://github.com/janszafranski/shakefree-mouse
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/shakefree-mouse-daemon
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

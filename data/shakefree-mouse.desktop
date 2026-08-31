@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Shakefree Mouse
+GenericName=Tremor Filter
+Comment=Hand-tremor mouse filter — smooths shake and steadies clicks
+Exec=shakefree-mouse
+Icon=shakefree-mouse
+Terminal=false
+Categories=Utility;Accessibility;
+Keywords=tremor;mouse;steady;accessibility;pointer;shake;
+StartupWMClass=io.github.janszafranski.shakefreemouse
