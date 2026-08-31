@@ -1,0 +1,22 @@
+pkgbase = shakefree-mouse
+	pkgdesc = Hand-tremor mouse filter for Linux — smooths shaky pointer motion and steadies clicks (evdev/uinput, any desktop)
+	pkgver = 1.0.0
+	pkgrel = 1
+	url = https://github.com/janszafranski/shakefree-mouse
+	install = shakefree-mouse.install
+	arch = any
+	license = MIT
+	makedepends = python-markdown
+	depends = python
+	depends = python-evdev
+	depends = python-gobject
+	depends = gtk4
+	depends = gtk3
+	depends = libayatana-appindicator
+	depends = hicolor-icon-theme
+	optdepends = xdg-utils: open the Help documentation
+	optdepends = libnotify: on/off notifications for the SUPER+SHIFT+M toggle
+	source = shakefree-mouse-1.0.0.tar.gz::https://github.com/janszafranski/shakefree-mouse/archive/refs/tags/v1.0.0.tar.gz
+	sha256sums = SKIP
+
+pkgname = shakefree-mouse
