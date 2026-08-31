@@ -1,6 +1,6 @@
 # Shakefree Mouse — Full Documentation
 
-<p align="center"><img src="https://raw.githubusercontent.com/janszafranski/shakefree-mouse/main/assets/screenshot.png" alt="Shakefree Mouse control panel" width="380"></p>
+<p align="center"><img src="assets/screenshot.png" alt="Shakefree Mouse control panel" width="380"></p>
 
 A hand‑tremor mouse filter for **Linux**. Shakefree Mouse smooths shaky pointer
 motion and steadies clicks, so people with hand tremor (essential tremor,
@@ -124,8 +124,8 @@ The filter starts and stops instantly; nothing needs a restart.
 
 When enabled, Shakefree Mouse shows a small **mouse** in your system tray:
 
-- **Filled (solid white)** — the filter is **ON**.
-- **Outline (empty)** — the filter is **OFF**.
+- <img src="data/icons/shakefree-mouse-on.png" width="20" align="absmiddle"> **Filled (solid white)** — the filter is **ON**.
+- <img src="data/icons/shakefree-mouse-off.png" width="20" align="absmiddle"> **Outline (empty)** — the filter is **OFF**.
 
 Clicking it opens a menu: toggle the filter, open **Settings…** (the panel),
 open **Help** (this document), or **Quit tray** (removes the icon without
