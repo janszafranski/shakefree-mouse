@@ -7,3 +7,7 @@ packaging/aur/src/
 packaging/aur/pkg/
 __pycache__/
 *.pyc
+# cargo build dir for the JAN-65 Rust port (~59 MB, fully regenerable)
+rust/target/
+# bench output
+rust/bench/out/
