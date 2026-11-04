@@ -223,7 +223,8 @@ Settings live in `~/.config/shakefree-mouse/config.json`:
   "freeze": 90,
   "debounce": 60,
   "deadzone": 0.0,
-  "device": ""
+  "device": "",
+  "y_smooth": -1.0
 }
 ```
 
@@ -232,6 +233,37 @@ Settings live in `~/.config/shakefree-mouse/config.json`:
   `/dev/input/by-id/…`.
 - The daemon **hot‑reloads** the file on `SIGHUP` (the GUI sends this on every
   change), so edits apply without a restart.
+
+### Extra vertical smoothing (`y_smooth`)
+
+There is **no slider** for this one — it is config‑file only.
+
+Tremor is often not symmetrical: many hands shake more up‑and‑down than
+side‑to‑side. `y_smooth` smooths the **vertical axis separately**, so you can
+hold the pointer steady vertically without making every horizontal move laggy.
+
+- **`-1.0` (the default) means "same as `smooth`"** — both axes filtered
+  identically, exactly as before this key existed. Any negative value means the
+  same thing.
+- Otherwise it works like `smooth`, but for the Y axis only: **higher =
+  steadier**, clamped to the same `0.0 … 0.95` range.
+- **`0.0` is not "off"** — it is the *lightest* setting, i.e. an almost
+  unfiltered vertical axis. If you want the old behaviour back, use `-1.0`.
+
+Set it a little above `smooth` if your tremor is mainly vertical. With
+`smooth: 0.35`, for example:
+
+| `y_smooth` | vertical filter cutoff | versus horizontal (5.37 Hz) |
+|------------|------------------------|------------------------------|
+| `-1.0`     | 5.37 Hz                | identical (default)          |
+| `0.45`     | 3.93 Hz                | somewhat steadier            |
+| `0.55`     | 2.73 Hz                | ~2× steadier — good first try |
+| `0.65`     | 1.77 Hz                | noticeably steadier          |
+| `0.75`     | 1.05 Hz                | heavy; vertical lag starts to show |
+
+Two things to know: the GUI preserves this key when you move the sliders, but
+**"Reset to defaults" does not reset it** (there is no slider to reset), so clear
+it by hand if you want stock behaviour back.
 
 GUI/startup preferences live separately in
 `~/.config/shakefree-mouse/gui.json` (`autostart`, `tray`).

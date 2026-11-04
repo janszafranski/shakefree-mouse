@@ -13,9 +13,21 @@ UDEV    = $(DESTDIR)$(PREFIX)/lib/udev/rules.d
 MODLOAD = $(DESTDIR)$(PREFIX)/lib/modules-load.d
 UNIT    = $(DESTDIR)$(PREFIX)/lib/systemd/user
 
-.PHONY: all help install clean
+.PHONY: all help install clean test
 
 all: help
+
+# Unit tests. The Python suite also re-derives rust/bench/golden.json and checks
+# it still matches the committed copy, which is what keeps the Python daemon and
+# the Rust port from drifting apart unnoticed.
+test:
+	python3 tests/test_derive.py
+	@if [ -f rust/Cargo.toml ] && command -v cargo >/dev/null 2>&1; then \
+	  echo "--- cargo test (Rust port parity) ---"; \
+	  cd rust && cargo test --release; \
+	else \
+	  echo "--- skipping cargo test (no rust/ dir or no cargo on PATH) ---"; \
+	fi
 
 # Build the offline HTML help from DOCUMENTATION.md (best-effort — needs pandoc
 # or python-markdown; if neither is present the app falls back to the online doc).

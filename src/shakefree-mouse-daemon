@@ -23,7 +23,7 @@ from evdev import ecodes as e, InputDevice, UInput
 CONFDIR = os.path.expanduser("~/.config/shakefree-mouse")
 CONFIG = os.path.join(CONFDIR, "config.json")
 PIDFILE = os.path.join(CONFDIR, "pid")
-DEFAULTS = {"smooth": 0.70, "beta": 0.40, "freeze": 90, "debounce": 60, "deadzone": 0.0, "device": ""}
+DEFAULTS = {"smooth": 0.70, "beta": 0.40, "freeze": 90, "debounce": 60, "deadzone": 0.0, "device": "", "y_smooth": -1.0}
 
 def log(*a): print("[shakefree-mouse]", *a, file=sys.stderr, flush=True)
 
@@ -41,8 +41,13 @@ def derive(cfg):
     #   smooth 0    -> mincutoff ~12 Hz  (barely smoothed, very responsive)
     #   smooth 0.55 -> mincutoff ~2.7 Hz (good tremor smoothing, low lag)
     #   smooth 0.95 -> mincutoff ~0.33 Hz (very heavy)
+    # optional per-axis vertical smoothing: y_smooth < 0 means "same as smooth".
+    # Use a heavier value than smooth when the tremor is mainly vertical.
+    ys_raw = float(cfg.get("y_smooth", -1.0))
+    ys = s if ys_raw < 0 else max(0.0, min(0.95, ys_raw))
     return {
         "mincutoff": 0.3 + 12.0 * (1.0 - s) ** 2,
+        "mincutoff_y": 0.3 + 12.0 * (1.0 - ys) ** 2,
         # beta = speed coefficient. LOWER = steadier (tremor's own velocity won't unlock
         # the filter) but a touch more lag on fast moves; HIGHER = snappier but wobblier.
         "beta": max(0.0, float(cfg.get("beta", 0.4))),
@@ -139,7 +144,7 @@ def main():
     except Exception: pass
 
     fx = OneEuro(p["mincutoff"], p["beta"], p["dcutoff"])
-    fy = OneEuro(p["mincutoff"], p["beta"], p["dcutoff"])
+    fy = OneEuro(p["mincutoff_y"], p["beta"], p["dcutoff"])
     rx = ry = 0.0          # raw accumulated absolute position
     ex = ey = 0            # last emitted integer position
     dx = dy = 0.0          # per-report accumulators
@@ -156,7 +161,7 @@ def main():
         os._exit(0)
     def reload(*_):
         p.update(derive(load_config()))
-        fx.mincutoff = fy.mincutoff = p["mincutoff"]
+        fx.mincutoff = p["mincutoff"]; fy.mincutoff = p["mincutoff_y"]
         fx.beta = fy.beta = p["beta"]
         log("reloaded", {k: round(p[k], 3) for k in ("mincutoff", "beta", "freeze_s", "debounce_s", "dz")})
     def toggle(*_):
