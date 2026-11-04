@@ -1,6 +1,19 @@
 #!/usr/bin/env bash
 # Toggle the Shakefree Mouse filter daemon on/off (bind this to SUPER+SHIFT+M).
-# Tuning lives in ~/.config/shakefree-mouse/config.json (edit via the GUI).
+#
+# Tuning lives in <config root>/config.json, edited via the GUI. The config root
+# is NOT ~/.config/shakefree-mouse: it is resolved from the desktop session's
+# own $XDG_CONFIG_HOME, because Jan's session sets that to ~/.config-ii and
+# config written under ~/.config is invisible to it (JAN-78/JAN-84).
+#
+# This script does not resolve the root itself — it has no reason to read the
+# config, and a second implementation of the rule is exactly how the Python and
+# Rust daemons would come to disagree about the pidfile. Ask the daemon:
+#
+#     shakefree-mouse-daemon --config-dir
+#
+# $SHAKEFREE_MOUSE_CONFIG_DIR, if set, is inherited by the daemon started below
+# and overrides the root for it too; see /usr/share/shakefree-mouse/shakefree_paths.py.
 LOG="/tmp/shakefree-mouse.log"
 
 if pkill -f "bin/shakefree-mouse-daemon"; then

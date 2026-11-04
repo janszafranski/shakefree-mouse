@@ -23,14 +23,31 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 RS = f"{REPO}/rust/target/release/shakefree-mouse-daemon-rs"
 PY = [sys.executable, f"{REPO}/src/shakefree-mouse-daemon"]
 
-# Both daemons resolve their config via `~`, which honours $HOME. Agent sandboxes
-# and systemd units do not always set $HOME to the login home, and with no config
-# the daemon falls back to auto-detect -- which on this box picks the ydotoold
-# virtual device, not the real mouse. Pin it to the passwd home so this check
-# exercises the real production path.
+# Where the config really is. Since JAN-84 both daemons resolve their root from
+# the desktop session's own XDG_CONFIG_HOME rather than from `~`, so this check
+# cannot compute the path itself -- a second implementation of that rule is
+# exactly how the two daemons would come to disagree about the pidfile. It asks
+# the daemon instead, which is also the thing being checked: if the two
+# implementations resolved differently, the mismatch assertion below fails.
+#
+# $HOME is still pinned to the passwd home. Agent sandboxes and systemd units do
+# not always set it to the login home, and the resolver's fallback path reads the
+# compositor's HOME to decide whether it is looking at the real session.
 HOME = pwd.getpwuid(os.getuid()).pw_dir
 ENV = dict(os.environ, HOME=HOME)
-CONFDIR = f"{HOME}/.config/shakefree-mouse"
+ENV.pop("SHAKEFREE_MOUSE_CONFIG_DIR", None)   # this check is the production path
+
+
+def config_dir(cmd):
+    """What `cmd` says its config root is."""
+    r = subprocess.run(cmd + ["--config-dir"], env=ENV, capture_output=True,
+                       text=True, timeout=30)
+    if r.returncode != 0:
+        sys.exit(f"{cmd[-1]} --config-dir failed: {r.stderr.strip()}")
+    return r.stdout.strip()
+
+
+CONFDIR = config_dir([RS])
 PIDFILE = f"{CONFDIR}/pid"
 VIRT_NAME = "shakefree-mouse virtual mouse"
 
@@ -56,6 +73,18 @@ def find_virt(before):
 
 
 def main():
+    # The claim the shared pidfile rests on: both implementations resolve the
+    # same root. Checked first, because every assertion below about one daemon
+    # bowing out to the other is meaningless if they are reading two files.
+    py_dir = config_dir(PY)
+    check("both daemons resolve the same config root", py_dir == CONFDIR,
+          CONFDIR if py_dir == CONFDIR else f"rust={CONFDIR} python={py_dir}")
+    if py_dir != CONFDIR:
+        print("\nrefusing to go on: the two daemons would each own a virtual mouse")
+        return 1
+    check("the config root is the one the session reads",
+          os.path.exists(f"{CONFDIR}/config.json"), f"{CONFDIR}/config.json")
+
     saved = None
     if os.path.exists(PIDFILE):
         saved = open(PIDFILE).read()

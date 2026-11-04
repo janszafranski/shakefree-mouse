@@ -14,10 +14,30 @@ import json, os, subprocess, sys
 PREFIX = "/usr"
 BINDIR = os.path.join(PREFIX, "bin")
 
-HOME   = os.path.expanduser("~")
-PREFS  = f"{HOME}/.config/shakefree-mouse/gui.json"
+# shakefree_paths is the single config-root resolver (JAN-84). It sits next to
+# this file in a source checkout, and in ../share/shakefree-mouse once
+# installed, because /usr/bin -- where the executables go -- is not on sys.path
+# and is not a place to put an importable module. Both candidates are relative
+# to this file rather than to a hardcoded /usr, so a staged or relocated install
+# (make install DESTDIR=..., PREFIX=/usr/local) finds it too; `make check`
+# builds exactly such a tree.
+_here = os.path.dirname(os.path.abspath(__file__))
+for _dir in (_here, os.path.join(_here, os.pardir, "share", "shakefree-mouse")):
+    if os.path.exists(os.path.join(_dir, "shakefree_paths.py")):
+        sys.path.insert(0, _dir)
+        break
+import shakefree_paths
+
 DAEMON = f"{BINDIR}/shakefree-mouse-daemon"
 TRAY   = f"{BINDIR}/shakefree-mouse-tray"
+
+# This is the login entry point, so it is usually the first process of the three
+# to run after an upgrade: rescue config orphaned in ~/.config before reading
+# prefs, or both switches read as their defaults for one session.
+for _note in shakefree_paths.migrate():
+    print("[shakefree-mouse]", _note, file=sys.stderr, flush=True)
+
+PREFS  = os.path.join(shakefree_paths.config_dir(), "gui.json")
 
 prefs = {"autostart": True, "tray": True}
 try:

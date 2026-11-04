@@ -40,6 +40,25 @@ def log(*a):
     print("[bench]", *a, file=sys.stderr, flush=True)
 
 
+def bench_env(home):
+    """The daemons' environment, pointed at $BENCH_HOME's config tree.
+
+    Overriding $HOME is no longer enough to redirect the config: since JAN-84
+    both daemons resolve their root from the *session's* XDG_CONFIG_HOME via the
+    passwd home, precisely so that an agent sandbox's $HOME cannot send the
+    pidfile somewhere nothing else looks. $SHAKEFREE_MOUSE_CONFIG_DIR is the one
+    explicit way to say it on purpose, and it is what keeps a bench run out of
+    Jan's live config.json and pidfile.
+
+    $HOME is still set, so the $BENCH_HOME layout in README.md is unchanged.
+    """
+    return dict(
+        os.environ,
+        HOME=home,
+        SHAKEFREE_MOUSE_CONFIG_DIR=os.path.join(home, ".config", "shakefree-mouse"),
+    )
+
+
 # ----------------------------------------------------------------- trace
 
 def build_latency_trace():
@@ -261,7 +280,7 @@ def run_one(which, home, idle_s):
     par_trace = build_parity_trace()
     ui, src_path = make_source()
     before = set(evdev.list_devices())
-    env = dict(os.environ, HOME=home)
+    env = bench_env(home)
     env.pop("PYTHONPATH", None)
     cmd = DAEMONS[which] + ["--device", src_path]
     log(f"launching {which}: {' '.join(cmd)}")

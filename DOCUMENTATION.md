@@ -29,11 +29,12 @@ no code with it.
 7. [Startup & tray toggles](#startup--tray-toggles)
 8. [The settings, in depth](#the-settings-in-depth)
 9. [Tuning guide](#tuning-guide)
-10. [The config file](#the-config-file)
-11. [Troubleshooting](#troubleshooting)
-12. [Uninstall](#uninstall)
-13. [How it compares to SteadyMouse (Windows)](#how-it-compares-to-steadymouse-windows)
-14. [Technical appendix](#technical-appendix)
+10. [Where the config lives](#where-the-config-lives)
+11. [The config file](#the-config-file)
+12. [Troubleshooting](#troubleshooting)
+13. [Uninstall](#uninstall)
+14. [How it compares to SteadyMouse (Windows)](#how-it-compares-to-steadymouse-windows)
+15. [Technical appendix](#technical-appendix)
 
 ---
 
@@ -145,9 +146,9 @@ Two switches in the control panel, **both ON by default**:
   (via an XDG autostart entry).
 - **Show tray icon** — show (or hide) the tray mouse.
 
-These are remembered in `~/.config/shakefree-mouse/gui.json` and honoured by the
-login launcher (`shakefree-mouse-autostart`), which starts the daemon and/or tray
-to match your choices.
+These are remembered in `gui.json` in the [config directory](#where-the-config-lives)
+and honoured by the login launcher (`shakefree-mouse-autostart`), which starts the
+daemon and/or tray to match your choices.
 
 Prefer a service‑managed daemon instead of XDG autostart? A user unit is shipped:
 
@@ -212,9 +213,34 @@ effect immediately and dial it in. Use **Reset to defaults** to start over.
 
 ---
 
+## Where the config lives
+
+`$XDG_CONFIG_HOME/shakefree-mouse/`, which on most desktops is
+`~/.config/shakefree-mouse/`. To see the directory this machine is actually
+using:
+
+```bash
+shakefree-mouse-daemon --config-dir
+```
+
+Ask rather than assume, because it is not always `~/.config`. Some sessions set
+`$XDG_CONFIG_HOME` elsewhere, and all five components resolve the directory the
+same way — from the **desktop session's** environment, read from the running
+compositor when the shell you are typing in does not have it. That matters for
+one file in particular: `pid` is shared, and it is the only thing stopping two
+daemons grabbing the mouse and each emitting a filtered one.
+
+If you had config under `~/.config/shakefree-mouse/` from an earlier version, it
+is moved into the session's directory once, automatically, the first time any
+component runs. All of it moves together, in one step.
+
+`$SHAKEFREE_MOUSE_CONFIG_DIR` overrides the directory outright, which is how the
+benchmarks and tests run without touching your real settings. It is honoured
+verbatim and disables the one-time move.
+
 ## The config file
 
-Settings live in `~/.config/shakefree-mouse/config.json`:
+Settings live in `config.json` in that directory:
 
 ```json
 {
@@ -265,8 +291,8 @@ Two things to know: the GUI preserves this key when you move the sliders, but
 **"Reset to defaults" does not reset it** (there is no slider to reset), so clear
 it by hand if you want stock behaviour back.
 
-GUI/startup preferences live separately in
-`~/.config/shakefree-mouse/gui.json` (`autostart`, `tray`).
+GUI/startup preferences live separately in `gui.json` in the same
+[config directory](#where-the-config-lives) (`autostart`, `tray`).
 
 ---
 
@@ -301,9 +327,11 @@ Raise **Click freeze**.
 sudo pacman -R shakefree-mouse
 ```
 
-Your tuning in `~/.config/shakefree-mouse/` is kept unless you delete it
-yourself. If you added an XDG autostart entry, remove
-`~/.config/autostart/shakefree-mouse-autostart.desktop`.
+Your tuning is kept unless you delete it yourself; `shakefree-mouse-daemon
+--config-dir` prints the directory it is in (see
+[Where the config lives](#where-the-config-lives)). If you added an XDG autostart
+entry, remove `shakefree-mouse-autostart.desktop` from
+`$XDG_CONFIG_HOME/autostart/`.
 
 ---
 

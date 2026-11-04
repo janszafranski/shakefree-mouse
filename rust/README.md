@@ -24,14 +24,42 @@ Same in every externally visible respect:
 
 | | |
 |---|---|
-| CLI | `--device PATH`, `--no-grab`, `--list`, `-h/--help` |
-| config | `~/.config/shakefree-mouse/config.json`, same keys, unknown keys ignored |
-| pidfile | `~/.config/shakefree-mouse/pid` — **shared**, so the two can never both own a virtual mouse |
+| CLI | `--device PATH`, `--no-grab`, `--list`, `--config-dir`, `-h/--help` |
+| config root | resolved from the desktop session, **not** from `$HOME` — see below |
+| config | `<root>/config.json`, same keys, unknown keys ignored |
+| pidfile | `<root>/pid` — **shared**, so the two can never both own a virtual mouse |
 | signals | `TERM`/`INT` = exit + ungrab, `HUP` = reload, `USR1` = toggle bypass |
 | uinput device | name `shakefree-mouse virtual mouse`, capabilities cloned from the source |
 | log prefix | `[shakefree-mouse]` on stderr |
 
 `--list` output is byte-identical to the Python daemon's on this machine.
+
+### The config root is the one thing that must agree exactly (JAN-84)
+
+Everything else in this table is "behaves the same". The config root is "resolves
+to the same string", and the difference matters because of the pidfile: the two
+daemons bow out to each other only because they read the same file. If they ever
+disagreed about the directory, both would start, both would grab the mouse, and
+each would emit a filtered virtual one — a pointer that moves twice as far as the
+hand does.
+
+So the rule lives in exactly two places, `src/shakefree_paths.py` and
+`rust/src/paths.rs`, and `tests/test_paths.py` holds them together: it asks both
+daemons where their config is (`--config-dir`) under ~19 environments and fails
+if the answers differ, then plants a live pidfile in a throwaway root and
+requires *both* to refuse to start. `cargo test` covers the Rust half's
+migration branches. Neither is optional — change the rule on one side and the
+other side's test is what tells you.
+
+The rule, in order: `$SHAKEFREE_MOUSE_CONFIG_DIR`; else `$XDG_CONFIG_HOME` if it
+is inside the passwd home; else the running compositor's own `XDG_CONFIG_HOME`
+from `/proc/<pid>/environ`; else `<home>/.config`. `$HOME` is deliberately not
+trusted — an agent run points it, and `XDG_CONFIG_HOME`, into a /tmp sandbox that
+is deleted when the run ends, and a pidfile written there is a pidfile nothing
+else looks at.
+
+`make check` asserts the agreement against the *installed* binaries, which is a
+different claim from `make test` and has been false while the repo was right.
 
 ### Deliberate internal differences
 
@@ -86,7 +114,9 @@ the kernel timestamp on the daemon's output `SYN_REPORT`.
 ```sh
 export BENCH_HOME=$(mktemp -d)
 mkdir -p "$BENCH_HOME/.config/shakefree-mouse"
-cp ~/.config/shakefree-mouse/config.json "$BENCH_HOME/.config/shakefree-mouse/"
+# ask for the real root rather than assuming ~/.config -- see JAN-84 above
+cp "$(shakefree-mouse-daemon --config-dir)/config.json" \
+   "$BENCH_HOME/.config/shakefree-mouse/"
 python3 bench/bench.py py /tmp/py.json
 python3 bench/bench.py rs /tmp/rs.json
 python3 bench/compare.py py=/tmp/py.json rs=/tmp/rs.json
@@ -94,7 +124,12 @@ python3 bench/idle.py 60
 ```
 
 `BENCH_HOME` keeps the runs out of the live config dir, so benchmarking never
-touches Jan's real `config.json` or pidfile.
+touches Jan's real `config.json` or pidfile. Note that it is
+`$SHAKEFREE_MOUSE_CONFIG_DIR`, derived from `BENCH_HOME` by `bench.bench_env`,
+that does the redirecting: since JAN-84 overriding `$HOME` alone does *not* move
+the config, because the resolver reads the session rather than the environment it
+is handed. Copy the layout above verbatim and it works; roll your own harness
+that only sets `HOME` and it will quietly use Jan's live pidfile.
 
 ### Why latency and parity use different traces
 

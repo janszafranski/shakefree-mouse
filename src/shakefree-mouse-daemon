@@ -12,15 +12,31 @@ tremor and the "stair-stepping" of naive smoothing); deliberate fast motion
 passes through with low lag. Plus click-steadying (freeze on press) and click
 debounce.
 
-Config: ~/.config/shakefree-mouse/config.json (smooth, beta, freeze, debounce,
-deadzone, device). Live tuning: edit config + SIGHUP (the GUI does this).
-Signals: TERM/INT=exit, HUP=reload, USR1=toggle bypass.
+Config: $XDG_CONFIG_HOME/shakefree-mouse/config.json (smooth, beta, freeze,
+debounce, deadzone, device, y_smooth) — see shakefree_paths for how the root is
+resolved, and --config-dir to print it. Live tuning: edit config + SIGHUP (the
+GUI does this). Signals: TERM/INT=exit, HUP=reload, USR1=toggle bypass.
 """
 import argparse, json, math, os, signal, sys, time
+
+# shakefree_paths is the single config-root resolver (JAN-84). It sits next to
+# this file in a source checkout, and in ../share/shakefree-mouse once
+# installed, because /usr/bin -- where the executables go -- is not on sys.path
+# and is not a place to put an importable module. Both candidates are relative
+# to this file rather than to a hardcoded /usr, so a staged or relocated install
+# (make install DESTDIR=..., PREFIX=/usr/local) finds it too; `make check`
+# builds exactly such a tree.
+_here = os.path.dirname(os.path.abspath(__file__))
+for _dir in (_here, os.path.join(_here, os.pardir, "share", "shakefree-mouse")):
+    if os.path.exists(os.path.join(_dir, "shakefree_paths.py")):
+        sys.path.insert(0, _dir)
+        break
+import shakefree_paths
+
 import evdev
 from evdev import ecodes as e, InputDevice, UInput
 
-CONFDIR = os.path.expanduser("~/.config/shakefree-mouse")
+CONFDIR = shakefree_paths.config_dir()
 CONFIG = os.path.join(CONFDIR, "config.json")
 PIDFILE = os.path.join(CONFDIR, "pid")
 DEFAULTS = {"smooth": 0.70, "beta": 0.40, "freeze": 90, "debounce": 60, "deadzone": 0.0, "device": "", "y_smooth": -1.0}
@@ -110,12 +126,26 @@ def main():
     ap.add_argument("--device", default=None)
     ap.add_argument("--no-grab", action="store_true")
     ap.add_argument("--list", action="store_true")
+    ap.add_argument("--config-dir", action="store_true",
+                    help="print the resolved config root and exit")
     args = ap.parse_args()
     if args.list:
         for p in evdev.list_devices():
             try: d = InputDevice(p); print(f"{p}\t{d.name}")
             except Exception: pass
         return
+    if args.config_dir:
+        path, source = shakefree_paths.resolve()
+        print(path)
+        log(f"config root from {source}")
+        return
+
+    # Rescue config orphaned in ~/.config by a version that did not ask where
+    # the session reads. Must happen before load_config(), and before the
+    # pidfile is consulted: the single-instance guard is only a guard while both
+    # daemons look at the same file.
+    for note in shakefree_paths.migrate():
+        log(note)
 
     cfg = load_config()
     p = derive(cfg)

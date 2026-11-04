@@ -13,9 +13,13 @@
 //! cutoff rises with pointer speed. Plus click-steadying (freeze on press) and click
 //! debounce.
 //!
-//! Config: ~/.config/shakefree-mouse/config.json (smooth, beta, freeze, debounce,
-//! deadzone, device, y_smooth). Live tuning: edit config + SIGHUP.
+//! Config: `<config root>/config.json` (smooth, beta, freeze, debounce,
+//! deadzone, device, y_smooth). The root is resolved from the desktop session's
+//! own `$XDG_CONFIG_HOME` — see `paths`, and `--config-dir` to print it.
+//! Live tuning: edit config + SIGHUP.
 //! Signals: TERM/INT=exit, HUP=reload, USR1=toggle bypass.
+
+mod paths;
 
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
@@ -44,14 +48,6 @@ macro_rules! log {
         let _ = writeln!(err, "[shakefree-mouse] {}", format_args!($($arg)*));
         let _ = err.flush();
     }};
-}
-
-fn confdir() -> PathBuf {
-    // The Python daemon uses os.path.expanduser("~/..."), which honours $HOME.
-    let home = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("/"));
-    home.join(".config/shakefree-mouse")
 }
 
 struct Config {
@@ -305,15 +301,17 @@ struct Args {
     device: Option<String>,
     no_grab: bool,
     list: bool,
+    config_dir: bool,
 }
 
-const USAGE: &str = "usage: shakefree-mouse-daemon-rs [-h] [--device DEVICE] [--no-grab] [--list]";
+const USAGE: &str = "usage: shakefree-mouse-daemon-rs [-h] [--device DEVICE] [--no-grab] [--list] [--config-dir]";
 
 fn parse_args() -> Args {
     let mut a = Args {
         device: None,
         no_grab: false,
         list: false,
+        config_dir: false,
     };
     let argv: Vec<String> = std::env::args().skip(1).collect();
     let mut i = 0;
@@ -330,6 +328,7 @@ fn parse_args() -> Args {
             }
             "--no-grab" if inline.is_none() => a.no_grab = true,
             "--list" if inline.is_none() => a.list = true,
+            "--config-dir" if inline.is_none() => a.config_dir = true,
             "--device" => {
                 a.device = match inline {
                     Some(v) => Some(v),
@@ -384,7 +383,22 @@ fn main() {
         return;
     }
 
-    let confdir = confdir();
+    if args.config_dir {
+        let (path, source) = paths::resolve();
+        println!("{}", path.display());
+        log!("config root from {source}");
+        return;
+    }
+
+    // Rescue config orphaned in ~/.config by a version that did not ask where
+    // the session reads. Before the config is read, and before the pidfile is
+    // consulted: the single-instance guard is only a guard while both daemons
+    // look at the same file.
+    for note in paths::migrate() {
+        log!("{note}");
+    }
+
+    let confdir = paths::config_dir();
     let config_path = confdir.join("config.json");
     let pidfile = confdir.join("pid");
 

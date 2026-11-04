@@ -68,7 +68,12 @@ def main():
                     product=info.product, version=info.version)
         before = set(evdev.list_devices())
         proc = subprocess.Popen(DAEMONS[which] + ["--device", ui.device.path],
-                                env=dict(os.environ, HOME=home),
+                                # HOME alone no longer redirects the config: since
+                                # JAN-84 both daemons resolve their root from the
+                                # session, via the passwd home. See bench.bench_env.
+                                env=dict(os.environ, HOME=home,
+                                         SHAKEFREE_MOUSE_CONFIG_DIR=os.path.join(
+                                             home, ".config", "shakefree-mouse")),
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         # wait for the virtual device, then grab it so nothing reaches the desktop
         virt = None

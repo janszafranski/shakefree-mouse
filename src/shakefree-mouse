@@ -5,16 +5,30 @@ On/off switch + live sliders. Changes apply instantly (writes config + SIGHUP to
 the daemon). Also toggles "launch at startup" (XDG autostart) and the tray icon.
 """
 import json, os, signal, subprocess, sys
-import gi
-gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk, GLib, Gdk
 
 PREFIX = "/usr"
 BINDIR = os.path.join(PREFIX, "bin")
 DATADIR = os.path.join(PREFIX, "share", "shakefree-mouse")
 
-HOME = os.path.expanduser("~")
-CONFDIR = f"{HOME}/.config/shakefree-mouse"
+# shakefree_paths is the single config-root resolver (JAN-84). It sits next to
+# this file in a source checkout, and in ../share/shakefree-mouse once
+# installed, because /usr/bin -- where the executables go -- is not on sys.path
+# and is not a place to put an importable module. Both candidates are relative
+# to this file rather than to a hardcoded /usr, so a staged or relocated install
+# (make install DESTDIR=..., PREFIX=/usr/local) finds it too; `make check`
+# builds exactly such a tree.
+_here = os.path.dirname(os.path.abspath(__file__))
+for _dir in (_here, os.path.join(_here, os.pardir, "share", "shakefree-mouse")):
+    if os.path.exists(os.path.join(_dir, "shakefree_paths.py")):
+        sys.path.insert(0, _dir)
+        break
+import shakefree_paths
+
+import gi
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gtk, GLib, Gdk
+
+CONFDIR = shakefree_paths.config_dir()
 DAEMON = f"{BINDIR}/shakefree-mouse-daemon"
 CFG = f"{CONFDIR}/config.json"
 PIDFILE = f"{CONFDIR}/pid"
@@ -60,7 +74,8 @@ def signal_reload():
 TRAY      = f"{BINDIR}/shakefree-mouse-tray"
 LAUNCHER  = f"{BINDIR}/shakefree-mouse-autostart"
 PREFS     = f"{CONFDIR}/gui.json"
-AUTOSTART = f"{HOME}/.config/autostart/shakefree-mouse-autostart.desktop"
+AUTOSTART = os.path.join(shakefree_paths.autostart_dir(),
+                         "shakefree-mouse-autostart.desktop")
 HELP_LOCAL = f"{DATADIR}/help.html"
 DOCS_URL  = "https://github.com/janszafranski/shakefree-mouse/blob/main/DOCUMENTATION.md"
 PREF_DEFAULTS = {"autostart": True, "tray": True}
@@ -76,9 +91,19 @@ def save_prefs(p):
     os.makedirs(os.path.dirname(PREFS), exist_ok=True)
     with open(PREFS, "w") as f: json.dump(p, f, indent=2)
 
+#: Where versions before JAN-84 put the autostart entry — under ~/.config
+#: whatever the session said. Removed whenever the real one is written, so a
+#: root the session does not read is not left holding a launcher either.
+LEGACY_AUTOSTART = os.path.join(
+    shakefree_paths.real_home(), ".config", "autostart",
+    "shakefree-mouse-autostart.desktop")
+
 def set_xdg_autostart(enabled):
     """(De)register the launcher as XDG autostart. Honoured by KDE/GNOME/XFCE and
     Hyprland users running an XDG-autostart helper (e.g. dex)."""
+    if LEGACY_AUTOSTART != AUTOSTART:
+        try: os.remove(LEGACY_AUTOSTART)
+        except OSError: pass
     if enabled:
         os.makedirs(os.path.dirname(AUTOSTART), exist_ok=True)
         with open(AUTOSTART, "w") as f:
@@ -136,6 +161,11 @@ class ShakefreeApp(Gtk.Application):
         self.syncing = False
 
     def do_activate(self):
+        # Rescue config orphaned in ~/.config by a version that did not ask
+        # where the session reads. Before the first read, so the panel never
+        # shows defaults over the top of settings that are about to move.
+        for note in shakefree_paths.migrate():
+            print("[shakefree-mouse]", note, file=sys.stderr, flush=True)
         self.cfg = load_cfg()
         self.prefs = load_prefs()
         if not os.path.exists(PREFS):        # first run — defaults ON, so enable both

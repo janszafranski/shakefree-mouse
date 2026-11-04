@@ -10,19 +10,38 @@ panel is GTK4 and the two toolkits can't share a process.
 Menu: toggle the filter, open Settings (the GTK4 panel), Help, Quit (tray only).
 """
 import os, signal, subprocess, sys
-import gi
-gi.require_version("Gtk", "3.0")
-gi.require_version("AyatanaAppIndicator3", "0.1")
-from gi.repository import Gtk, GLib, AyatanaAppIndicator3 as AppIndicator3
 
 PREFIX  = "/usr"
 BINDIR  = os.path.join(PREFIX, "bin")
 DATADIR = os.path.join(PREFIX, "share", "shakefree-mouse")
 
-HOME    = os.path.expanduser("~")
+# shakefree_paths is the single config-root resolver (JAN-84). It sits next to
+# this file in a source checkout, and in ../share/shakefree-mouse once
+# installed, because /usr/bin -- where the executables go -- is not on sys.path
+# and is not a place to put an importable module. Both candidates are relative
+# to this file rather than to a hardcoded /usr, so a staged or relocated install
+# (make install DESTDIR=..., PREFIX=/usr/local) finds it too; `make check`
+# builds exactly such a tree.
+_here = os.path.dirname(os.path.abspath(__file__))
+for _dir in (_here, os.path.join(_here, os.pardir, "share", "shakefree-mouse")):
+    if os.path.exists(os.path.join(_dir, "shakefree_paths.py")):
+        sys.path.insert(0, _dir)
+        break
+import shakefree_paths
+
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("AyatanaAppIndicator3", "0.1")
+from gi.repository import Gtk, GLib, AyatanaAppIndicator3 as AppIndicator3
+
 DAEMON  = f"{BINDIR}/shakefree-mouse-daemon"
 GUI     = f"{BINDIR}/shakefree-mouse"
-PIDFILE = f"{HOME}/.config/shakefree-mouse/pid"
+# No migrate() here on purpose: the tray only ever *reads* `pid`, which is
+# transient state and not Jan's to lose. Whichever of the daemon, the panel or
+# the startup launcher runs first does the move, and the move takes `pid` with
+# it; until then the tray simply shows "off", which is what it would show for a
+# daemon that is not running anyway.
+PIDFILE = os.path.join(shakefree_paths.config_dir(), "pid")
 ICONDIR = f"{DATADIR}/icons"
 HELP_LOCAL = f"{DATADIR}/help.html"
 DOCS_URL = "https://github.com/janszafranski/shakefree-mouse/blob/main/DOCUMENTATION.md"

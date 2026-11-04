@@ -13,21 +13,33 @@ UDEV    = $(DESTDIR)$(PREFIX)/lib/udev/rules.d
 MODLOAD = $(DESTDIR)$(PREFIX)/lib/modules-load.d
 UNIT    = $(DESTDIR)$(PREFIX)/lib/systemd/user
 
-.PHONY: all help install clean test
+.PHONY: all help install clean test check
 
 all: help
 
 # Unit tests. The Python suite also re-derives rust/bench/golden.json and checks
 # it still matches the committed copy, which is what keeps the Python daemon and
 # the Rust port from drifting apart unnoticed.
+#
+# test_paths.py is the same idea for the config root: it asks both daemons where
+# their config lives and fails if they disagree, because the pidfile they share
+# is the only thing stopping both of them owning a virtual mouse.
 test:
 	python3 tests/test_derive.py
+	python3 tests/test_paths.py
 	@if [ -f rust/Cargo.toml ] && command -v cargo >/dev/null 2>&1; then \
 	  echo "--- cargo test (Rust port parity) ---"; \
 	  cd rust && cargo test --release; \
 	else \
 	  echo "--- skipping cargo test (no rust/ dir or no cargo on PATH) ---"; \
 	fi
+
+# Is the *installed* app the code in this checkout, and does every part of it
+# agree about where the config lives? `test` answers neither: this is a packaged
+# app, so a commit is not an install, and the config root is a property of the
+# live session rather than of the source. Read-only.
+check:
+	@bash tools/check-install.sh
 
 # Build the offline HTML help from DOCUMENTATION.md (best-effort — needs pandoc
 # or python-markdown; if neither is present the app falls back to the online doc).
@@ -41,6 +53,10 @@ install: help
 	install -Dm755 src/shakefree-mouse-tray     $(BIN)/shakefree-mouse-tray
 	install -Dm755 src/shakefree-mouse-autostart $(BIN)/shakefree-mouse-autostart
 	install -Dm755 src/shakefree-mouse-toggle   $(BIN)/shakefree-mouse-toggle
+	# the config-root resolver, shared by all four Python components. It goes in
+	# the app's data directory, not $(BIN): /usr/bin is not on sys.path and is
+	# not a place to put an importable module.
+	install -Dm644 src/shakefree_paths.py       $(APPDIR)/shakefree_paths.py
 	# desktop entry
 	install -Dm644 data/shakefree-mouse.desktop $(APPS)/shakefree-mouse.desktop
 	# tray icon set (filled/outline mouse)
