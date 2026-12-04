@@ -17,7 +17,7 @@ debounce, deadzone, device, y_smooth) — see shakefree_paths for how the root i
 resolved, and --config-dir to print it. Live tuning: edit config + SIGHUP (the
 GUI does this). Signals: TERM/INT=exit, HUP=reload, USR1=toggle bypass.
 """
-import argparse, json, math, os, signal, sys, time
+import argparse, fcntl, json, math, os, signal, struct, sys, time
 
 # shakefree_paths is the single config-root resolver (JAN-84). It sits next to
 # this file in a source checkout, and in ../share/shakefree-mouse once
@@ -39,7 +39,7 @@ from evdev import ecodes as e, InputDevice, UInput
 CONFDIR = shakefree_paths.config_dir()
 CONFIG = os.path.join(CONFDIR, "config.json")
 PIDFILE = os.path.join(CONFDIR, "pid")
-DEFAULTS = {"smooth": 0.70, "beta": 0.40, "freeze": 90, "debounce": 60, "deadzone": 0.0, "device": "", "y_smooth": -1.0}
+DEFAULTS = {"smooth": 0.70, "beta": 0.40, "freeze": 0, "debounce": 60, "deadzone": 0.0, "device": "", "y_smooth": -1.0}
 
 def log(*a): print("[shakefree-mouse]", *a, file=sys.stderr, flush=True)
 
@@ -96,6 +96,28 @@ class OneEuro:
         a = self._alpha(cutoff, dt)
         self.x = a * x + (1 - a) * self.x
         return self.x
+
+# EVIOCSCLOCKID = _IOW('E', 0xa0, int): choose the clock the kernel stamps this
+# device's events from. It stamps CLOCK_REALTIME by default, while freeze_until
+# and the debounce window are built from time.monotonic() -- epoch seconds vs
+# seconds since boot, so `t < freeze_until` could never be true and click
+# freeze never engaged once in the product's life (JAN-66). Putting the device
+# on CLOCK_MONOTONIC is the fix that keeps the true event time the One Euro
+# filter needs for dt, and it makes the debounce window immune to wall-clock
+# jumps (NTP steps, suspend/resume) as well. python-evdev 2.0 has no wrapper for
+# this ioctl, hence fcntl.
+EVIOCSCLOCKID = 0x400445A0
+
+def set_monotonic_clock(dev):
+    try:
+        fcntl.ioctl(dev.fd, EVIOCSCLOCKID, struct.pack("i", time.CLOCK_MONOTONIC))
+        return True
+    except Exception as ex_:
+        # Not fatal: the comparison simply never fires, i.e. the pre-JAN-66
+        # behaviour of no click freeze at all. Everything else is unaffected.
+        log("cannot put the device on CLOCK_MONOTONIC:", ex_)
+        log("click freeze will not engage; the rest of the filter is unaffected")
+        return False
 
 def find_mouse(preferred):
     if preferred and os.path.exists(preferred): return preferred
@@ -161,6 +183,9 @@ def main():
     path = find_mouse(args.device or cfg.get("device"))
     if not path: log("no mouse found (try --list)"); sys.exit(1)
     dev = InputDevice(path); log(f"source: {path} ({dev.name})")
+    # Must happen before the read loop: every timestamp compared against
+    # freeze_until comes off this fd.
+    set_monotonic_clock(dev)
     try:
         ui = UInput(build_uinput_caps(dev), name="shakefree-mouse virtual mouse")
     except Exception as ex_:

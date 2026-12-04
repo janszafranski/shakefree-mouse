@@ -54,7 +54,8 @@ noisy human input. Its trick is that the amount of smoothing depends on speed:
 
 On top of that, **click‑steadying** briefly freezes the pointer around a click so
 a wobble on press doesn't drag the cursor, and a **debounce** suppresses
-accidental double‑clicks caused by tremor on the button.
+accidental double‑clicks caused by tremor on the button. Click‑steadying is
+[off by default](#click-freeze-ms); debounce is on.
 
 Because it works on the raw input device, it filters **every** application and
 the whole desktop uniformly — no per‑app support needed.
@@ -183,6 +184,14 @@ tremor on press or release can't drag the cursor or start an accidental
 selection. Raise it if clicks slip or drag; lower it (or zero) if it feels like
 the pointer "sticks" when you click‑and‑drag intentionally.
 
+**This ships at 0, i.e. off.** Up to and including v1.0.0 the hold never
+actually engaged — the daemon compared the event's timestamp against a deadline
+measured by a different clock, so the test could never be true, and any value
+you set did nothing at all. That is fixed, which means the slider now *works*;
+it is left at 0 so that fixing it does not silently change how clicking feels on
+machines that have been running with a value set. Try **50–90 ms** if clicks
+slip.
+
 ### Double‑click block (ms)
 **Ignores accidental re‑clicks** within this window — a tremor that taps the
 button twice in quick succession is treated as one click. Raise it if you get
@@ -204,7 +213,7 @@ A reasonable starting point for noticeable tremor:
 |---------|----------|-------|
 | Smoothing | ~0.7 | raise if still shaky, lower if laggy |
 | Responsiveness | ~0.4 | raise for snappier, lower for steadier |
-| Click freeze | ~90 ms | raise if clicks slip |
+| Click freeze | 0 (off) | try ~90 ms if clicks slip or drag |
 | Double‑click block | ~60 ms | raise if you get accidental double‑clicks |
 | Dead zone | ~0.5 px | raise if the idle pointer shimmers |
 
@@ -246,7 +255,7 @@ Settings live in `config.json` in that directory:
 {
   "smooth": 0.70,
   "beta": 0.40,
-  "freeze": 90,
+  "freeze": 0,
   "debounce": 60,
   "deadzone": 0.0,
   "device": "",
@@ -317,7 +326,8 @@ a system tray / StatusNotifier host running.
 Lower **Smoothing** and/or raise **Responsiveness**.
 
 **Clicks still slip / drag.**
-Raise **Click freeze**.
+Raise **Click freeze** — it starts at 0, so there is nothing holding the pointer
+until you give it a value.
 
 ---
 

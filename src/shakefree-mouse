@@ -32,7 +32,10 @@ CONFDIR = shakefree_paths.config_dir()
 DAEMON = f"{BINDIR}/shakefree-mouse-daemon"
 CFG = f"{CONFDIR}/config.json"
 PIDFILE = f"{CONFDIR}/pid"
-DEFAULTS = {"smooth": 0.70, "beta": 0.40, "freeze": 90, "debounce": 60, "deadzone": 0.0}
+# Keep in step with DEFAULTS in shakefree-mouse-daemon -- tests/test_freeze.py
+# fails if they drift. "freeze": 0 is deliberate: click freeze only started
+# working in JAN-66, so it ships off and is opted into rather than discovered.
+DEFAULTS = {"smooth": 0.70, "beta": 0.40, "freeze": 0, "debounce": 60, "deadzone": 0.0}
 
 def load_cfg():
     cfg = dict(DEFAULTS); cfg["device"] = ""

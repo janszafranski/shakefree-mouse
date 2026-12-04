@@ -13,7 +13,7 @@ UDEV    = $(DESTDIR)$(PREFIX)/lib/udev/rules.d
 MODLOAD = $(DESTDIR)$(PREFIX)/lib/modules-load.d
 UNIT    = $(DESTDIR)$(PREFIX)/lib/systemd/user
 
-.PHONY: all help install clean test check
+.PHONY: all help install clean test check package
 
 all: help
 
@@ -24,9 +24,14 @@ all: help
 # test_paths.py is the same idea for the config root: it asks both daemons where
 # their config lives and fails if they disagree, because the pidfile they share
 # is the only thing stopping both of them owning a virtual mouse.
+#
+# test_freeze.py needs a writable /dev/uinput for its end-to-end half (it reads
+# a real event timestamp back and checks which clock it is on); it skips that
+# part, and only that part, when uinput is not available.
 test:
 	python3 tests/test_derive.py
 	python3 tests/test_paths.py
+	python3 tests/test_freeze.py
 	@if [ -f rust/Cargo.toml ] && command -v cargo >/dev/null 2>&1; then \
 	  echo "--- cargo test (Rust port parity) ---"; \
 	  cd rust && cargo test --release; \
@@ -40,6 +45,13 @@ test:
 # live session rather than of the source. Read-only.
 check:
 	@bash tools/check-install.sh
+
+# Build a pacman package from HEAD, so `make check` can go green without
+# hand-copying files into /usr/bin. Does not install (that needs root); prints
+# the one command that does. Not the same thing as the AUR package, which
+# builds the last *tagged release* rather than this checkout.
+package:
+	@bash tools/build-local-package.sh
 
 # Build the offline HTML help from DOCUMENTATION.md (best-effort — needs pandoc
 # or python-markdown; if neither is present the app falls back to the online doc).

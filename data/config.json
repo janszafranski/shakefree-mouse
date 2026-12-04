@@ -1,7 +1,7 @@
 {
   "smooth": 0.70,
   "beta": 0.40,
-  "freeze": 90,
+  "freeze": 0,
   "debounce": 60,
   "deadzone": 0.0,
   "device": ""

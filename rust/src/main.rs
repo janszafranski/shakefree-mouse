@@ -37,7 +37,9 @@ use evdev::{
 
 const DEF_SMOOTH: f64 = 0.70;
 const DEF_BETA: f64 = 0.40;
-const DEF_FREEZE: f64 = 90.0;
+// Click freeze ships off: it only started working in JAN-66, so it is opted
+// into rather than discovered. Must match DEFAULTS in the Python daemon.
+const DEF_FREEZE: f64 = 0.0;
 const DEF_DEBOUNCE: f64 = 60.0;
 const DEF_DEADZONE: f64 = 0.0;
 const DEF_Y_SMOOTH: f64 = -1.0;
@@ -285,9 +287,11 @@ fn monotonic() -> f64 {
     ts.tv_sec as f64 + ts.tv_nsec as f64 * 1e-9
 }
 
-/// `InputEvent.timestamp()` as a float, i.e. seconds since the epoch — the kernel
-/// stamps evdev events from CLOCK_REALTIME unless EVIOCSCLOCKID says otherwise,
-/// and neither daemon sets it. Matches Python's `ev.timestamp()`.
+/// `InputEvent.timestamp()` as a float. Both daemons put the source device on
+/// CLOCK_MONOTONIC with EVIOCSCLOCKID (JAN-66), so for events off that fd this is
+/// seconds since boot and directly comparable with `monotonic()`. The crate hands
+/// the raw timeval back as a `SystemTime` regardless of the device's clock, so the
+/// arithmetic is against UNIX_EPOCH either way. Matches Python's `ev.timestamp()`.
 fn event_time(ev: &InputEvent) -> f64 {
     match ev.timestamp().duration_since(UNIX_EPOCH) {
         Ok(d) => d.as_secs_f64(),
@@ -366,6 +370,29 @@ static GRABBED: AtomicBool = AtomicBool::new(false);
 /// `EVIOCGRAB` = `_IOW('E', 0x90, int)`.
 const EVIOCGRAB: libc::c_ulong = 0x4004_4590;
 
+/// `EVIOCSCLOCKID` = `_IOW('E', 0xa0, int)`. The evdev crate declares this ioctl
+/// in a private module and never calls it, so go through libc as EVIOCGRAB does.
+const EVIOCSCLOCKID: libc::c_ulong = 0x4004_45a0;
+
+/// Put the source device's event timestamps on `CLOCK_MONOTONIC` (JAN-66). The
+/// kernel stamps `CLOCK_REALTIME` by default, while `freeze_until` and the
+/// debounce window come from `monotonic()` -- epoch seconds against seconds
+/// since boot, so `t < freeze_until` could never be true and click freeze never
+/// engaged. Same fix, same ioctl, same place as the Python daemon.
+///
+/// A failure is not fatal: the comparison simply never fires, which is the
+/// pre-JAN-66 behaviour of no click freeze at all.
+fn set_monotonic_clock(fd: libc::c_int) -> bool {
+    let clk: libc::c_int = libc::CLOCK_MONOTONIC;
+    let rc = unsafe { libc::ioctl(fd, EVIOCSCLOCKID, &clk) };
+    if rc != 0 {
+        let e = std::io::Error::last_os_error();
+        log!("cannot put the device on CLOCK_MONOTONIC: {e}");
+        log!("click freeze will not engage; the rest of the filter is unaffected");
+    }
+    rc == 0
+}
+
 fn fmt3(v: f64) -> String {
     // Python logs `round(x, 3)`; f64's Debug formatting matches repr() closely enough.
     format!("{:?}", (v * 1000.0).round() / 1000.0)
@@ -432,6 +459,9 @@ fn main() {
     };
     log!("source: {} ({})", path.display(), dev.name().unwrap_or(""));
     SRC_FD.store(std::os::fd::AsRawFd::as_raw_fd(&dev), Ordering::SeqCst);
+    // Must happen before the read loop: every timestamp compared against
+    // freeze_until comes off this fd.
+    set_monotonic_clock(std::os::fd::AsRawFd::as_raw_fd(&dev));
 
     let mut ui = match build_uinput(&dev) {
         Ok(u) => u,
@@ -825,23 +855,26 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// Jan's live config, for the record: smooth 0.35 / beta 0.5 => mincutoff 5.37 Hz.
+    /// Jan's live config, for the record: smooth 0.35 / beta 0.5 => 5.37 Hz
+    /// horizontal, with y_smooth 0.55 => 2.73 Hz vertical (JAN-79), and freeze
+    /// held at 0 so the JAN-66 clock fix is inert until he asks for it.
     #[test]
     fn jans_live_config_derives_as_expected() {
         let cfg = Config {
             smooth: 0.35,
             beta: 0.5,
-            freeze: 30.0,
+            freeze: 0.0,
             debounce: 90.0,
             deadzone: 0.0,
             device: String::new(),
-            y_smooth: -1.0,
+            y_smooth: 0.55,
         };
         let p = derive(&cfg);
         assert!((p.mincutoff - 5.37).abs() < 1e-9);
-        assert_eq!(p.mincutoff_y.to_bits(), p.mincutoff.to_bits());
+        assert!((p.mincutoff_y - 2.73).abs() < 1e-9);
+        assert!(p.mincutoff_y < p.mincutoff, "Y must be the steadier axis");
         assert_eq!(p.beta, 0.5);
-        assert!((p.freeze_s - 0.030).abs() < 1e-12);
+        assert_eq!(p.freeze_s, 0.0);
         assert!((p.debounce_s - 0.090).abs() < 1e-12);
         assert_eq!(p.dz, 0.0);
     }
