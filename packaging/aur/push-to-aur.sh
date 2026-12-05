@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# One-time publish of shakefree-mouse to the AUR.
+# Publish shakefree-mouse to the AUR — first release or an update.
 # Prereq: your SSH public key is registered at aur.archlinux.org (My Account).
 set -euo pipefail
 SRC="$HOME/src/shakefree-mouse/packaging/aur"
+PKGVER="$(sed -n 's/^pkgver=//p' "$SRC/PKGBUILD")"
 WORK="$(mktemp -d)"
 cd "$WORK"
 
@@ -12,7 +13,11 @@ cd shakefree-mouse
 
 cp "$SRC/PKGBUILD" "$SRC/.SRCINFO" "$SRC/shakefree-mouse.install" .
 git add PKGBUILD .SRCINFO shakefree-mouse.install
-git commit -m "shakefree-mouse 1.0.0: initial release"
+if git rev-parse --verify -q HEAD >/dev/null; then
+  git commit -m "shakefree-mouse $PKGVER"
+else
+  git commit -m "shakefree-mouse $PKGVER: initial release"
+fi
 git push
 
 echo ":: done — https://aur.archlinux.org/packages/shakefree-mouse"

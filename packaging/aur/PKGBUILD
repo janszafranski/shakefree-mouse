@@ -1,6 +1,6 @@
 # Maintainer: Jan Szafranski <jan.szafranski@gmail.com>
 pkgname=shakefree-mouse
-pkgver=1.0.0
+pkgver=1.0.1
 pkgrel=1
 pkgdesc="Hand-tremor mouse filter for Linux — smooths shaky pointer motion and steadies clicks (evdev/uinput, any desktop)"
 arch=('any')
@@ -13,7 +13,7 @@ optdepends=('xdg-utils: open the Help documentation'
 makedepends=('python-markdown')
 install="$pkgname.install"
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('45c07faba51817babfed28a54bf68215dc258226694f8f6bb0041ea7cae48137')
+sha256sums=('4eaf3298bf0b24e2565202f1385cb12cc96e525617578b6ee0558264ad381569')
 
 build() {
   cd "$pkgname-$pkgver"
